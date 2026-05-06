@@ -1,0 +1,101 @@
+name: Build Token Monitor
+
+on:
+  push:
+    branches: [ main, master ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: Build Windows Version
+    runs-on: windows-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+        cache: 'pip'
+        
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pyinstaller
+        
+    - name: Build with PyInstaller
+      run: |
+        pyinstaller --clean --noconfirm token监视器_win.spec
+        
+    - name: Upload Windows artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: token-monitor-windows
+        path: dist/token监视器/
+        retention-days: 30
+        
+    - name: Create ZIP package
+      if: startsWith(github.ref, 'refs/tags/')
+      run: |
+        Compress-Archive -Path dist/token监视器/* -DestinationPath token-monitor-windows.zip
+        
+    - name: Upload ZIP to release
+      if: startsWith(github.ref, 'refs/tags/')
+      uses: softprops/action-gh-release@v1
+      with:
+        files: token-monitor-windows.zip
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build-macos:
+    name: Build macOS Version
+    runs-on: macos-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+        cache: 'pip'
+        
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pyinstaller
+        
+    - name: Build with PyInstaller
+      run: |
+        pyinstaller --clean --noconfirm token监视器.spec
+        
+    - name: Upload macOS artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: token-monitor-macos
+        path: dist/token监视器.app/
+        retention-days: 30
+        
+    - name: Create DMG (optional)
+      if: startsWith(github.ref, 'refs/tags/')
+      run: |
+        echo "DMG creation step - would need create-dmg tool"
+        # Note: create-dmg is not pre-installed on GitHub Actions runners
+        # You would need to install it first if you want DMG creation
+        
+    - name: Upload APP to release
+      if: startsWith(github.ref, 'refs/tags/')
+      uses: softprops/action-gh-release@v1
+      with:
+        files: dist/token监视器.app
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
